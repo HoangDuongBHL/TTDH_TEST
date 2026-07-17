@@ -1,0 +1,110 @@
+// TTDH - Trung tâm Điều hành (Bia Hạ Long)
+// Prisma schema — SQLite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Sản xuất (Production)
+// ---------------------------------------------------------------------------
+
+model ProductionLine {
+  id          Int                @id @default(autoincrement())
+  code        String             @unique
+  name        String
+  location    String
+  // running | idle | maintenance | stopped
+  status      String             @default("idle")
+  capacity    Int // sản lượng thiết kế / giờ
+  currentRate Int                @default(0) // sản lượng thực tế / giờ hiện tại
+  records     ProductionRecord[]
+  createdAt   DateTime           @default(now())
+}
+
+model ProductionRecord {
+  id         Int            @id @default(autoincrement())
+  line       ProductionLine @relation(fields: [lineId], references: [id])
+  lineId     Int
+  date       DateTime
+  shift      String // Ca 1 | Ca 2 | Ca 3
+  plannedQty Int
+  actualQty  Int
+  defectQty  Int            @default(0)
+  createdAt  DateTime       @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Sản phẩm & Kho (Products & Inventory)
+// ---------------------------------------------------------------------------
+
+model Product {
+  id           Int         @id @default(autoincrement())
+  sku          String      @unique
+  name         String
+  category     String // Bia lon | Bia chai | Bia hơi | Nước giải khát
+  unit         String // lon | chai | thùng | keg
+  unitPrice    Int // VND
+  stockQty     Int         @default(0)
+  reorderLevel Int         @default(0)
+  warehouse    String      @default("Kho tổng")
+  orderItems   OrderItem[]
+  createdAt    DateTime    @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Đơn hàng (Orders)
+// ---------------------------------------------------------------------------
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  code         String      @unique
+  customerName String
+  region       String // Miền Bắc | Miền Trung | Miền Nam
+  // pending | confirmed | shipping | completed | cancelled
+  status       String      @default("pending")
+  orderDate    DateTime    @default(now())
+  totalAmount  Int         @default(0)
+  items        OrderItem[]
+  createdAt    DateTime    @default(now())
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId   Int
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int
+  quantity  Int
+  unitPrice Int
+}
+
+// ---------------------------------------------------------------------------
+// Công việc & Báo cáo (Tasks & Reports)
+// ---------------------------------------------------------------------------
+
+model Task {
+  id         Int      @id @default(autoincrement())
+  title      String
+  assignee   String
+  department String // Sản xuất | Kho vận | Kinh doanh | Chất lượng | Kỹ thuật
+  priority   String   @default("medium") // low | medium | high | urgent
+  status     String   @default("todo") // todo | in_progress | done
+  dueDate    DateTime
+  createdAt  DateTime @default(now())
+}
+
+model Report {
+  id        Int      @id @default(autoincrement())
+  title     String
+  type      String // Sản xuất | Kinh doanh | Kho | Chất lượng
+  period    String // ví dụ: "Tuần 29/2026"
+  author    String
+  summary   String
+  createdAt DateTime @default(now())
+}
